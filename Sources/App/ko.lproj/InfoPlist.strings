@@ -1,0 +1,4 @@
+"CFBundleDisplayName" = "시간여행 코치";
+"CFBundleName" = "시간여행 코치";
+"NSMicrophoneUsageDescription" = "마이크를 누르고 있는 동안 당신의 설명을 듣는 데 사용합니다.";
+"NSSpeechRecognitionUsageDescription" = "말한 내용을 글자로 바꿔 입력창에 넣어, 보내기 전에 고칠 수 있게 합니다.";

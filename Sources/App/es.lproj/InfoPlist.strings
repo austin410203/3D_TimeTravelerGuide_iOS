@@ -1,0 +1,4 @@
+"CFBundleDisplayName" = "Coach del Tiempo";
+"CFBundleName" = "Coach del Tiempo";
+"NSMicrophoneUsageDescription" = "Se usa mientras mantienes pulsado el micro para explicarle cosas al viajero.";
+"NSSpeechRecognitionUsageDescription" = "Convierte lo que dices en texto en el cuadro de entrada para que lo edites antes de enviarlo.";

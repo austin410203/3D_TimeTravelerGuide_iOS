@@ -1,0 +1,4 @@
+"CFBundleDisplayName" = "穿越者導師";
+"CFBundleName" = "穿越者導師";
+"NSMicrophoneUsageDescription" = "按住麥克風說話時，用來聽你對穿越者的解釋。";
+"NSSpeechRecognitionUsageDescription" = "把你說的話轉成文字，放進輸入框讓你修改後再送出。";

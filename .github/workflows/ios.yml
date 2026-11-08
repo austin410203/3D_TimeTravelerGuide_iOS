@@ -1,0 +1,179 @@
+# 穿越者生活導師 原生 iOS App 在 GitHub 的雲端機器上測試、建置。不用本機 Mac。
+#  - core：Linux 上編譯 Sources/Core＋整局測試（五語 × 七位 × 好／爛玩法）
+#  - build：XcodeGen 產生專案 → 模擬器建置 → 各畫面截圖（五語、iPhone Duo 摺痕模擬、6.9 吋商店尺寸），推到 ci 分支的 shots/
+#  - 勾 testflight：再 Archive、Xcode 雲端簽章、上傳 TestFlight
+# 需要 repo secrets：APPLE_TEAM_ID、ASC_KEY_ID、ASC_KEY_P8（Admin 角色的 App Store Connect API key）；ASC_ISSUER_ID 沒設就用預設值。
+# 只能手動跑：private repo 的 macOS 分鐘數算 10 倍，跑之前先把 repo 改公開，跑完改回私人（公司規則；private 時直接跳過）。
+name: iOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      testflight:
+        description: Upload a signed build to TestFlight
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  core:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    container: swift:6.2-noble
+    steps:
+      - uses: actions/checkout@v4
+      - name: Core rules test (5 languages × 7 travelers)
+        run: swift build -c debug --scratch-path /tmp/build && /tmp/build/debug/CoreCheck Resources
+
+  build:
+    if: ${{ !github.event.repository.private }}
+    needs: core
+    runs-on: macos-15
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use Xcode 26
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$X" ]; then sudo xcode-select -s "$X"; fi
+          xcodebuild -version
+      - name: Generate the Xcode project
+        run: brew install xcodegen && xcodegen generate
+      - name: Build for iOS Simulator (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild -project TimeTravelerGuide.xcodeproj -scheme TimeTravelerGuide -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | grep -E "error:|warning: unre|BUILD" | head -80
+          test -d build/Build/Products/Debug-iphonesimulator/TimeTravelerGuide.app
+      - name: Screenshots
+        run: |
+          mkdir -p shots
+          APP=build/Build/Products/Debug-iphonesimulator/TimeTravelerGuide.app
+          BID=com.austin410203.timetravelerguide
+          pick() { xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          want = sys.argv[1]
+          devs = json.load(sys.stdin)['devices']
+          for rt in sorted(devs, reverse=True):
+              if 'iOS' in rt:
+                  for d in devs[rt]:
+                      n = d['name']
+                      if n.startswith('iPhone 1') and (('Pro Max' in n) if want == 'max' else ('Pro' in n and 'Max' not in n)):
+                          print(d['udid']); sys.exit()
+          " "$1"; }
+          shoot() {  # udid name args...
+            local U=$1 N=$2; shift 2
+            xcrun simctl launch --terminate-running-process --console-pty "$U" $BID "$@" > "shots/$N.log" 2>&1 &
+            sleep 10
+            xcrun simctl io "$U" screenshot "shots/$N.png"
+            xcrun simctl terminate "$U" $BID || true
+            sleep 1
+          }
+          for kind in pro max; do
+            U=$(pick $kind); echo "$kind → $U"
+            xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b
+            xcrun simctl status_bar "$U" override --time 9:41 --batteryState charged --batteryLevel 100 || true
+            xcrun simctl install "$U" $APP
+            if [ $kind = pro ]; then
+              for s in title pick morning scene book bedtime night ending reports settings; do shoot "$U" "zh_$s" -screen $s --lang zh; done
+              for l in en ja ko es; do for s in title scene ending; do shoot "$U" "${l}_$s" -screen $s --lang $l -who napoleon; done; done
+              shoot "$U" duo_table_scene -screen scene --lang zh -duo table
+              shoot "$U" duo_table_title -screen title --lang zh -fold
+              shoot "$U" duo_book_scene -screen scene --lang zh -duo book
+              shoot "$U" duo_flat_scene -screen scene --lang zh -duo flat
+              shoot "$U" zh_scene_curie -screen scene --lang zh -who curie
+            else
+              mkdir -p shots/store
+              for l in zh en ja ko es; do for s in title scene night ending; do shoot "$U" "store/${l}_$s" -screen $s --lang $l; done; done
+            fi
+            xcrun simctl shutdown "$U" || true
+          done
+          ls -la shots shots/store
+          if grep -l "Fatal error\|SIGABRT\|EXC_" shots/*.log shots/store/*.log; then echo "::error::the app crashed"; exit 1; fi
+      - name: Publish screenshots to the ci branch
+        if: always()
+        run: |
+          cp build.log shots/ 2>/dev/null || true
+          cd shots
+          git init -q -b ci
+          git config user.name "Empty Office CI"
+          git config user.email "hello@emptyoffice.app"
+          git add -A && git commit -qm "shots ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: shots
+          if-no-files-found: ignore
+
+  testflight:
+    if: ${{ !github.event.repository.private && github.event_name == 'workflow_dispatch' && inputs.testflight }}
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use Xcode 26
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$X" ]; then sudo xcode-select -s "$X"; fi
+          xcodebuild -version
+      - name: Generate the Xcode project
+        run: brew install xcodegen && xcodegen generate
+      - name: Write App Store Connect key
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          K="$RUNNER_TEMP/keys/AuthKey.p8"
+          # a Notepad paste brings \r; add the BEGIN/END lines if they were left out
+          printf '%s\n' "$ASC_KEY_P8" | tr -d '\r' | sed '/^[[:space:]]*$/d' > "$K"
+          if ! grep -q 'BEGIN PRIVATE KEY' "$K"; then
+            { echo '-----BEGIN PRIVATE KEY-----'; tr -d ' \n' < "$K" | fold -w 64; echo; echo '-----END PRIVATE KEY-----'; } > "$K.tmp" && mv "$K.tmp" "$K"
+          fi
+          openssl pkey -in "$K" -noout || { echo "::error::ASC_KEY_P8 is not a valid private key"; exit 1; }
+      - name: Archive
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID || '69a6de98-2fa2-47e3-e053-5b8c7c11a4d1' }}
+        run: |
+          set -o pipefail
+          xcodebuild -project TimeTravelerGuide.xcodeproj -scheme TimeTravelerGuide -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/TTG.xcarchive archive \
+            CURRENT_PROJECT_VERSION=$((100 + ${{ github.run_number }})) DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic \
+            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey.p8" \
+            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" 2>&1 | tail -n 60
+      - name: Export and upload to TestFlight
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID || '69a6de98-2fa2-47e3-e053-5b8c7c11a4d1' }}
+        run: |
+          set -o pipefail
+          cat > ExportOptions.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath build/TTG.xcarchive -exportPath build/export \
+            -exportOptionsPlist ExportOptions.plist -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey.p8" \
+            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" 2>&1 | tail -n 60
+      - name: Remove the API key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"

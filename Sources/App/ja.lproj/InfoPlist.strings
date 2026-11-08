@@ -1,0 +1,4 @@
+"CFBundleDisplayName" = "時空ライフコーチ";
+"CFBundleName" = "時空ライフコーチ";
+"NSMicrophoneUsageDescription" = "マイクを押している間、あなたの説明を聞き取るために使います。";
+"NSSpeechRecognitionUsageDescription" = "話した言葉を文字にして入力欄に入れ、送信前に直せるようにします。";

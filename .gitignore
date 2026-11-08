@@ -1,0 +1,9 @@
+*.xcodeproj/
+build/
+.build/
+DerivedData/
+keys/
+*.p8
+Info.plist
+shots/
+.DS_Store

@@ -1,0 +1,4 @@
+"CFBundleDisplayName" = "Time Coach";
+"CFBundleName" = "Time Coach";
+"NSMicrophoneUsageDescription" = "Used while you hold the mic to explain things to the time traveler.";
+"NSSpeechRecognitionUsageDescription" = "Turns what you say into text in the input box, so you can edit it before sending.";
