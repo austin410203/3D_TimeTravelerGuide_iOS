@@ -75,6 +75,51 @@ ok(s2.importData(exp) && s2.load().totals.runs == 1, "export/import")
 ok(!s2.importData(Data("{\"game\":\"Other\",\"v\":1,\"totals\":{\"runs\":0,\"endings\":{},\"reports\":[]}}".utf8)), "import rejects other game")
 s2.use(2); ok(s2.load().run == nil && SaveStore(dir: tmp.appendingPathComponent("import")).slot == 2, "slots")
 
+// 閃退防護：連按、等網路時換局
+do {
+  UI.lang = .zh
+  let c = try! Content.load(dir: res, lang: .zh)
+  let g = await Game(content: c, saves: SaveStore(dir: tmp.appendingPathComponent("race")))
+  await MainActor.run { g.fast = true; g.brain.fast = true }
+  // 等網路（live 慢慢回）時玩家回標題重選 → 舊的那一句回來後什麼都不做，不閃退、不寫進新局
+  await MainActor.run {
+    g.brain.live = { _ in try? await Task.sleep(nanoseconds: 300_000_000); return nil }
+    g.pickSeeded("libai", seed: 1)
+  }
+  await g.startScene()
+  let slow = Task { @MainActor in await g.coachSay("手機 通訊 螢幕") }
+  try? await Task.sleep(nanoseconds: 50_000_000)
+  await MainActor.run { g.pickSeeded("curie", seed: 2) }
+  await slow.value
+  let r = await MainActor.run { g.run }
+  ok(r?.who == "curie" && r?.notebook.isEmpty == true && r?.turns == 0 && r?.phase == "morning", "abandoned turn does not touch new run")
+  let busy = await MainActor.run { g.busy }
+  ok(!busy, "new run not stuck busy")
+  // 等網路時存檔欄位換成空的（run 變 nil）→ 不閃退
+  await g.startScene()
+  let slow2 = Task { @MainActor in await g.coachSay("手機") }
+  try? await Task.sleep(nanoseconds: 50_000_000)
+  await MainActor.run { g.run = nil; g.reload() }
+  await slow2.value
+  ok(true, "run cleared mid-turn: no crash")
+  // 連按「出發」「睡覺」「迎接第 N 天」只算一次
+  await MainActor.run { g.brain.live = nil; g.pickSeeded("libai", seed: 3) }
+  async let s1: Void = g.startScene(); async let s2: Void = g.startScene()
+  _ = await (s1, s2)
+  let scn = await MainActor.run { (g.run!.phase, g.run!.turn, g.run!.chat.filter { $0.who == "sys" }.count) }
+  ok(scn.0 == "scene" && scn.1 == 1 && scn.2 == 2, "double tap start scene once (\(scn))")
+  await MainActor.run { g.run!.phase = "bedtime" }
+  async let n1: Void = g.goNight(); async let n2: Void = g.goNight()
+  _ = await (n1, n2)
+  let nights = await MainActor.run { g.run!.nights.count }
+  ok(nights == 1, "double tap sleep → one night (\(nights))")
+  async let d1: Void = g.dawn(); async let d2: Void = g.dawn()
+  _ = await (d1, d2)
+  let day = await MainActor.run { (g.run!.day, g.run!.phase) }
+  ok(day.0 == 2 && day.1 == "morning", "double tap dawn → one day (\(day))")
+  _ = await MainActor.run { g.sid }   // 不會超出行程
+}
+
 print("endings:", tally)
 print("\(pass) pass, \(fail) fail")
 print(fail == 0 ? "CORE TEST PASS" : "CORE TEST FAIL")

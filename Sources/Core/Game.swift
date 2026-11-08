@@ -70,6 +70,9 @@ struct Hooks {
   private var pending: [Task<Void, Never>] = []
   private var quipI = 0
   private var fxN = 0
+  // 換了一局（重選、讀檔、換語言）就 +1：等網路回來時發現局已經換掉，就什麼都不做（避免寫到別局或 nil 閃退）
+  private(set) var epoch = 0
+  private func alive(_ ep: Int) -> Bool { ep == epoch && run != nil }
 
   init(content: Content, saves: SaveStore) {
     self.content = content; self.saves = saves; brain = Brain(content)
@@ -79,6 +82,7 @@ struct Hooks {
   func reload(content c: Content? = nil) {
     if let c { content = c; let live = brain.live; brain = Brain(c); brain.live = live; brain.fast = fast; brain.pid = saves.pid }
     let s = saves.load(); run = s.run; totals = s.totals; endingView = nil; nightView = nil; fixing = nil; busy = false
+    epoch += 1; thinking = false; nightThinking = false; endingThinking = false
   }
 
   var T: TravelerText { content.text(run?.who ?? "libai") }
@@ -140,6 +144,7 @@ struct Hooks {
     var g = SystemRandomNumberGenerator()
     run = content.freshRun(id, rng: &g, now: Date().timeIntervalSince1970)
     stageClear(); fixing = nil; busy = false; endingView = nil; nightView = nil
+    epoch += 1; thinking = false; nightThinking = false; endingThinking = false
     persist()
     Task { await resume() }
   }
@@ -147,6 +152,7 @@ struct Hooks {
     var g = SeededRNG(seed)
     run = content.freshRun(id, rng: &g, now: 0)
     stageClear(); fixing = nil; busy = false
+    epoch += 1; thinking = false; nightThinking = false; endingThinking = false
     persist()
   }
   // 從存檔繼續：依 phase 回到該畫面
@@ -172,7 +178,7 @@ struct Hooks {
 
   // ── 情境 ──
   func startScene() async {
-    guard run != nil else { return }
+    guard let r0 = run, r0.phase != "scene" || r0.turn == 0 else { return }   // 連按「出發」只開一次
     run!.phase = "scene"; run!.turn = 1; run!.hist = []
     stageClear()
     if run!.si == 0 { addMsg(ChatMsg(who: "sys", text: String(format: L("── 第 %d 天 ──"), run!.day))) }
@@ -192,23 +198,27 @@ struct Hooks {
     if let k = fixing { await doFix(k, text); return }
     guard run!.phase == "scene" else { return }
     busy = true; hooks.stopSpeaking()
+    let ep = epoch
     let s = sid, key = curKey, closing = run!.turn >= content.game.turns
     addMsg(ChatMsg(who: "coach", text: text))
     run!.hist.append(HistLine(who: "coach", text: text))
     thinking = true
     let d = await brain.turn(LLMReq(kind: "turn", who: who, lang: content.lang.rawValue, sid: s, key: key, turn: run!.turn, closing: closing, day: run!.day,
                                     history: Array(run!.hist.dropLast()), coach: text, notebook: nbLite))
+    guard alive(ep) else { return }
     thinking = false
     run!.turns += 1
     run!.hist.append(HistLine(who: "traveler", text: d.line))
     let e = writeNote(key, d.note, sid: s, fix: false)
     let sayT = Task { await say(d.line, mood: d.mood) }
     await wait(500)
+    guard alive(ep) else { return }
     addMsg(ChatMsg(who: "note", nid: e.nid, k: e.k, v: e.v))
     judge(e)
-    if !d.bystander.isEmpty { await wait(700); addMsg(ChatMsg(who: "by", text: d.bystander, name: stext.bystander)) }
+    if !d.bystander.isEmpty { await wait(700); guard alive(ep) else { return }; addMsg(ChatMsg(who: "by", text: d.bystander, name: stext.bystander)) }
     applyFx(content.game.behaviorFx[d.behavior] ?? [:], why: T.name + " " + (content.pack.behaviors[d.behavior] ?? ""))
     await sayT.value
+    guard alive(ep) else { return }
     if !closing {
       run!.turn += 1
       let ask2 = content.lines(who, s)[1]
@@ -273,7 +283,7 @@ struct Hooks {
   func next() async {
     guard let r = run, r.phase == "sceneEnd" else { return }
     if r.si + 1 < r.plan[r.day - 1].count { run!.si += 1; await startScene() }
-    else { await waitJudges(); openBedtime() }
+    else { let ep = epoch; await waitJudges(); if alive(ep) { openBedtime() } }
   }
 
   // ── 糾正筆記（花 1 點）──
@@ -284,38 +294,45 @@ struct Hooks {
   }
   func cancelFix() { fixing = nil }
   func doFix(_ k: String, _ text: String) async {
-    guard let e = note(k), let f = content.concept(k), run!.ap >= 1 else { fixing = nil; return }
+    guard let e = note(k), let f = content.concept(k), let r0 = run, r0.ap >= 1 else { fixing = nil; return }
     busy = true; hooks.stopSpeaking()
+    let ep = epoch
     addMsg(ChatMsg(who: "coach", text: text))
     thinking = true
     let d = await brain.turn(LLMReq(kind: "fix", who: who, lang: content.lang.rawValue, key: k, day: run!.day, coach: text, notebook: nbLite, old: e.v))
+    guard alive(ep) else { return }
     thinking = false
     run!.ap -= 1; run!.fixes += 1
     let n = writeNote(k, d.note, sid: f.s.id, fix: true)
     let sayT = Task { await say(d.line, mood: d.mood) }
     await wait(500)
+    guard alive(ep) else { return }
     addMsg(ChatMsg(who: "note", nid: n.nid, k: k, v: n.v, fix: true))
     judge(n)
     applyFx(content.game.behaviorFx[d.behavior] ?? [:], why: T.name + " " + (content.pack.behaviors[d.behavior] ?? ""))
     await sayT.value
+    guard alive(ep) else { return }
     fixing = nil; busy = false; persist()
-    if run!.phase == "bedtime" { await waitJudges() }
+    if run?.phase == "bedtime" { await waitJudges() }
   }
 
   // ── 睡前、夜晚 ──
-  func openBedtime() { run!.phase = "bedtime"; persist() }
+  func openBedtime() { guard run != nil else { return }; run!.phase = "bedtime"; persist() }
   var bedNotes: [Note] { guard let r = run else { return [] }; return r.notebook.filter { $0.day == r.day || $0.g != "right" } }
 
   func goNight() async {
-    guard run != nil else { return }
+    guard run != nil, !nightThinking else { return }   // 連按「睡覺」只跑一次
     if let done = run!.nights.first(where: { $0.day == run!.day }) { run!.phase = "night"; nightView = done; return }
     run!.phase = "night"; persist()
     nightView = nil; nightThinking = true; hooks.sfx("page")
+    let ep = epoch
     await waitJudges()
+    guard alive(ep) else { return }
     let e = pickNight(run!.notebook, used: run!.usedNight, day: run!.day, r: Double.random(in: 0..<1))
     var n: Night
     if let e {
       let d = await brain.night(LLMReq(kind: "night", who: who, lang: content.lang.rawValue, key: e.k, day: run!.day, notebook: nbLite, note: e.v, grade: e.g))
+      guard alive(ep) else { return }
       n = Night(day: run!.day, key: e.k, note: e.v, grade: e.g, headline: d.headline, story: d.story, line: d.line, fx: [])
       run!.usedNight.append(e.k)
     } else {
@@ -323,6 +340,7 @@ struct Hooks {
       n = Night(day: run!.day, key: "", note: "", grade: "right", headline: fill(nn.headline, v), story: fill(nn.story, v), line: nn.line, fx: [])
     }
     await wait(900)
+    guard alive(ep) else { return }
     n.fx = applyFx(content.game.nightFx[n.grade] ?? [:], cap: false, why: L("夜晚事件"))
     run!.nights.append(n)
     nightThinking = false; nightView = n
@@ -331,7 +349,7 @@ struct Hooks {
     persist(); hooks.saved()
   }
   func dawn() async {
-    guard run != nil else { return }
+    guard run?.phase == "night", !nightThinking else { return }   // 連按「迎接第 N 天」只跳一天
     nightView = nil
     if run!.day < content.game.days {
       run!.day += 1; run!.si = 0; run!.turn = 0; run!.ap = content.game.apPerDay; run!.phase = "morning"; persist()
@@ -343,11 +361,13 @@ struct Hooks {
 
   // ── 結局 ──
   func showEnding() async {
-    guard run != nil else { return }
+    guard run != nil, !endingThinking, run?.phase != "done" else { return }
+    let ep = epoch
     run!.phase = "ending"; persist()
     endingThinking = true; endingView = nil; hooks.sfx("page")
     let st = content.allStats(run!), end = endingOf(st), stars = starsOf(st)
     let d = await brain.report(LLMReq(kind: "report", who: who, lang: content.lang.rawValue, history: Array(run!.script.suffix(30)), notebook: nbLite, ending: end, stats: st))
+    guard alive(ep) else { return }
     let f = DateFormatter(); f.dateFormat = "yyyy/M/d"
     let rep = Report(type: end, who: who, lang: content.lang.rawValue, headline: d.headline, subhead: d.subhead, story: d.story, poem: d.poem,
                      traveler_review: d.traveler_review, landlady_review: d.landlady_review, best_line: d.best_line,

@@ -26,8 +26,9 @@ struct Sheet<C: View>: View {
 
 struct MorningCard: View {
   @Environment(AppModel.self) var m
-  var body: some View {
-    let g = m.game, r = g.run!, c = g.content
+  var body: some View { if let r = m.game.run { card(r) } }
+  @ViewBuilder func card(_ r: Run) -> some View {
+    let g = m.game, c = g.content
     VStack(alignment: .leading, spacing: 14) {
       Text(String(format: L("第 %d 天・早上"), r.day)).font(.caption.bold()).foregroundStyle(Theme.red)
       Text(r.day == 1 ? L("第一天：先活下去") : r.day == c.game.days ? L("最後一天") : L("今日行程")).font(Theme.serif(28, .heavy))
@@ -53,8 +54,9 @@ struct MorningCard: View {
 
 struct BedtimeCard: View {
   @Environment(AppModel.self) var m
-  var body: some View {
-    let g = m.game, r = g.run!
+  var body: some View { if let r = m.game.run { card(r) } }
+  @ViewBuilder func card(_ r: Run) -> some View {
+    let g = m.game
     VStack(alignment: .leading, spacing: 12) {
       Text(String(format: L("第 %d 天・夜晚"), r.day)).font(.caption.bold()).foregroundStyle(Theme.red)
       Text(L("睡前")).font(Theme.serif(28, .heavy))
@@ -73,8 +75,9 @@ struct BedtimeCard: View {
 
 struct NightCard: View {
   @Environment(AppModel.self) var m
-  var body: some View {
-    let g = m.game, r = g.run!
+  var body: some View { if let r = m.game.run { card(r) } }
+  @ViewBuilder func card(_ r: Run) -> some View {
+    let g = m.game
     VStack(alignment: .leading, spacing: 12) {
       Text(String(format: L("第 %d 天・深夜快訊"), r.day)).font(.caption.bold()).foregroundStyle(Theme.red)
       if let n = g.nightView {

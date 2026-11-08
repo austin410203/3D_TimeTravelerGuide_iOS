@@ -13,6 +13,7 @@ import Speech
   private let engine = AVAudioEngine()
   var onFinish: (String) -> Void = { _ in }
   private var held = false        // 手指還按著（放開時還沒開始錄，就不要開始）
+  private var gen = 0             // 第幾次錄音：上一次晚到的「結束」不能關掉這一次
 
   static func locale(_ l: Lang) -> Locale { Locale(identifier: ["zh": "zh-TW", "en": "en-US", "ja": "ja-JP", "ko": "ko-KR", "es": "es-ES"][l.rawValue]!) }
 
@@ -29,38 +30,42 @@ import Speech
     req.shouldReportPartialResults = true
     if rec.supportsOnDeviceRecognition { req.requiresOnDeviceRecognition = true }
     request = req
-    let s = AVAudioSession.sharedInstance()
-    try? s.setCategory(.playAndRecord, mode: .measurement, options: [.duckOthers, .defaultToSpeaker])
-    try? s.setActive(true)
+    // 音訊模式整個 App 只設一次（播放＋錄音），這裡不再切換：切換會讓播放引擎被系統停掉
+    AudioSessionSetup.activate()
     let input = engine.inputNode, fmt = input.outputFormat(forBus: 0)
+    // 沒有可用的麥克風格式（來電中、被別的 App 佔用）時 installTap 會直接閃退 → 先檢查
+    guard fmt.sampleRate > 0, fmt.channelCount > 0 else { status = "unavailable"; held = false; request = nil; return }
     input.removeTap(onBus: 0)
     input.installTap(onBus: 0, bufferSize: 1024, format: fmt) { buf, _ in req.append(buf) }
     engine.prepare()
-    do { try engine.start() } catch { status = "unavailable"; held = false; return }
+    do { try engine.start() } catch { input.removeTap(onBus: 0); status = "unavailable"; held = false; request = nil; return }
+    gen += 1
+    let my = gen
     listening = true
-    if !held { end() }
     task = rec.recognitionTask(with: req) { [weak self] result, err in
       let t = result?.bestTranscription.formattedString, final = result?.isFinal ?? false
       Task { @MainActor in
-        guard let self else { return }
+        guard let self, self.gen == my else { return }
         if let t { self.text = t }
         if final || err != nil { self.finish() }
       }
     }
+    if !held { end() }
   }
   func end() {
     held = false
     guard listening else { return }
     request?.endAudio()
     // 等最後的辨識結果（最多 1.5 秒）
-    Task { try? await Task.sleep(nanoseconds: 1_500_000_000); finish() }
+    let my = gen
+    Task { try? await Task.sleep(nanoseconds: 1_500_000_000); if gen == my { finish() } }
   }
   private func finish() {
     guard listening else { return }
     listening = false
-    engine.stop(); engine.inputNode.removeTap(onBus: 0)
+    if engine.isRunning { engine.stop() }
+    engine.inputNode.removeTap(onBus: 0)
     task?.cancel(); task = nil; request = nil
-    try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
     onFinish(text)
   }
 }

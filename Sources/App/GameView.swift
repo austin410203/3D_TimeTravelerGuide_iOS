@@ -54,8 +54,8 @@ struct GameView: View {
         HStack { Text(String(format: L("正在糾正「%@」"), g.content.cname(k))).font(.footnote.bold()).foregroundStyle(Theme.red); Spacer(); Button(L("取消")) { g.cancelFix() }.font(.footnote.bold()) }
           .padding(.horizontal, 10).padding(.vertical, 6).background(RoundedRectangle(cornerRadius: 10).fill(Theme.red.opacity(0.08)))
       }
-      if g.run?.phase == "sceneEnd" && g.fixing == nil {
-        let more = (g.run!.si + 1) < g.run!.plan[g.run!.day - 1].count
+      if let r = g.run, r.phase == "sceneEnd", g.fixing == nil {
+        let more = (r.si + 1) < r.plan[max(0, min(r.plan.count, r.day) - 1)].count
         Button { Task { await g.next() } } label: { Label(more ? L("下一個情境") : L("天黑了"), systemImage: more ? "arrow.right" : "moon.stars.fill") }
           .buttonStyle(InkButton()).accessibilityIdentifier("next")
       } else {
