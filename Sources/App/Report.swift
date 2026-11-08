@@ -12,14 +12,14 @@ struct ReportCardView: View {
     VStack(alignment: .leading, spacing: 12) {
       HStack { Text(L("穿越者生活評估書") + String(format: " No.%03d", r.no)).font(Theme.serif(15, .heavy)); Spacer(); Text(r.date).font(.caption).foregroundStyle(Theme.ink2) }
       if forImage { Text(r.headline).font(Theme.serif(24, .heavy)).fixedSize(horizontal: false, vertical: true) }
-      ZStack(alignment: .topTrailing) {
+      HStack { Spacer(); Seal(text: c.pack.endings[r.type]?.name ?? r.type, size: 16) }
+      Group {
         if !r.best_line.isEmpty {
           VStack(alignment: .leading, spacing: 4) {
             Text("「\(r.best_line)」").font(Theme.serif(19, .bold)).fixedSize(horizontal: false, vertical: true)
             Text(L("— 生活導師本局金句")).font(.caption).foregroundStyle(Theme.ink2)
           }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.7)))
         } else { Text(L("（本局沒有金句）")).font(.caption).foregroundStyle(Theme.ink2) }
-        Seal(text: c.pack.endings[r.type]?.name ?? r.type, size: 16).padding(6)
       }
       review(face: Art.face(r.who, r.stars.traveler >= 3 ? "delighted" : r.stars.traveler >= 2 ? "idle" : "suspicious"), who: fill(c.pack.reviewerTraveler, ["name": t.name]), stars: r.stars.traveler, text: r.traveler_review)
       review(face: nil, who: c.pack.reviewerLandlady, stars: r.stars.landlady, text: r.landlady_review)

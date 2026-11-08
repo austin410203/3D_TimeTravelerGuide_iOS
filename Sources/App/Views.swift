@@ -60,14 +60,13 @@ struct TitleView: View {
       Group {
         switch duo {
         case .table(let f):
-          VStack(spacing: 0) { content.frame(height: f.minY - geo.safeAreaInsets.top).padding(.top, geo.safeAreaInsets.top); Spacer().frame(height: f.height); buttons.padding(.horizontal, 24).frame(maxHeight: .infinity) }
+          VStack(spacing: 0) { content.frame(height: max(240, f.minY - geo.frame(in: .global).minY)); Spacer().frame(height: f.height); buttons.padding(.horizontal, 24).frame(maxHeight: .infinity) }
         case .book(let f):
-          HStack(spacing: 0) { content.frame(width: f.minX).padding(.horizontal, 16); Spacer().frame(width: f.width); buttons.padding(.horizontal, 24).frame(maxWidth: .infinity, maxHeight: .infinity) }
+          HStack(spacing: 0) { content.frame(width: max(260, f.minX - geo.frame(in: .global).minX)).padding(.horizontal, 16); Spacer().frame(width: f.width); buttons.padding(.horizontal, 24).frame(maxWidth: .infinity, maxHeight: .infinity) }
         default:
           ScrollView { VStack(spacing: 22) { content; buttons }.padding(.horizontal, 22).padding(.top, 24).padding(.bottom, 30).frame(maxWidth: 560).frame(maxWidth: .infinity) }
         }
       }
-      .ignoresSafeArea(edges: split ? .all : [])
     }
     .onReceive(timer) { _ in withAnimation(.easeInOut(duration: 0.5)) { i += 1 } }
   }

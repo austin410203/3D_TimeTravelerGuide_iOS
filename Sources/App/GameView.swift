@@ -14,17 +14,18 @@ struct GameView: View {
   var body: some View {
     let g = m.game
     GeometryReader { geo in
+      let g0 = geo.frame(in: .global)
       ZStack {
         switch duo {
         case .table(let f):
           VStack(spacing: 0) {
-            VStack(spacing: 6) { TopBar(); StageView(compact: false) }.padding(.top, geo.safeAreaInsets.top).padding(.horizontal, 12).frame(height: f.minY)
+            VStack(spacing: 6) { TopBar(); StageView(compact: false) }.padding(.horizontal, 12).frame(height: max(220, f.minY - g0.minY))
             Spacer().frame(height: f.height)
-            VStack(spacing: 8) { DeskPane(tab: $deskTab); inputArea }.padding(.horizontal, 14).padding(.bottom, max(10, geo.safeAreaInsets.bottom)).frame(maxHeight: .infinity)
-          }.ignoresSafeArea()
+            VStack(spacing: 8) { DeskPane(tab: $deskTab); inputArea }.padding(.horizontal, 14).frame(maxHeight: .infinity)
+          }
         case .book(let f):
           HStack(spacing: 0) {
-            VStack(spacing: 8) { TopBar(); StageView(compact: false); inputArea }.padding(.horizontal, 12).frame(width: f.minX)
+            VStack(spacing: 8) { TopBar(); StageView(compact: false); inputArea }.padding(.horizontal, 12).frame(width: max(260, f.minX - g0.minX))
             Spacer().frame(width: f.width)
             DeskPane(tab: $deskTab).padding(.horizontal, 14).frame(maxWidth: .infinity)
           }
@@ -163,22 +164,25 @@ struct StageView: View {
           Spacer(minLength: 0)
         }.padding(10).background(RoundedRectangle(cornerRadius: 14).fill(Theme.card.opacity(0.9)))
       }
+      GeometryReader { sg in
+      let pw = min(compact ? 150 : 210, sg.size.width * 0.42)
       ZStack(alignment: .bottomTrailing) {
         RoundedRectangle(cornerRadius: 22).fill(LinearGradient(colors: [Theme.mint.opacity(0.10), Theme.gold.opacity(0.14)], startPoint: .topLeading, endPoint: .bottomTrailing))
         Button { g.quip() } label: { Art.portrait(g.who, g.mood).resizable().scaledToFit() }
-          .buttonStyle(.plain).frame(maxWidth: compact ? 150 : 210).padding(.trailing, 4).accessibilityIdentifier("portrait")
+          .buttonStyle(.plain).frame(maxWidth: pw).padding(.trailing, 4).accessibilityIdentifier("portrait")
         VStack(alignment: .leading, spacing: 8) {
           Bubble(text: g.thinking ? String(format: L("%@在想……"), g.T.name) : g.sayText, faded: g.thinking)
           if let n = g.stageNote { NoteCard(msg: n) }
           if let b = g.byLine { Text("\(b.name)\(g.content.sep)\(b.text)").font(.footnote).foregroundStyle(Theme.ink2).padding(8).background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.6))) }
           Spacer(minLength: 0)
-        }.padding(12).padding(.trailing, compact ? 110 : 150).frame(maxWidth: .infinity, alignment: .leading)
+        }.padding(12).padding(.trailing, pw * 0.7).frame(maxWidth: .infinity, alignment: .leading)
         if let fx = g.fxFlash, fxShown {
           VStack(alignment: .trailing, spacing: 2) {
             if !fx.why.isEmpty { Text(fx.why).font(.caption2.bold()) }
             HStack(spacing: 6) { ForEach(fx.changes, id: \.k) { c in Text("\(g.content.pack.stats[c.k] ?? c.k) \(c.d > 0 ? "+" : "")\(c.d)").font(.caption.bold()).foregroundStyle((c.k == "favor" ? c.d : -c.d) > 0 ? Theme.teal : Theme.red) } }
           }.padding(8).background(RoundedRectangle(cornerRadius: 10).fill(Theme.card.opacity(0.95))).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).padding(8).transition(.opacity)
         }
+      }
       }
       if g.run?.phase == "scene" {
         HStack {

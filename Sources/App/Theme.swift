@@ -38,7 +38,7 @@ func sceneSymbol(_ icon: String) -> String {
 struct InkButton: ButtonStyle {
   var kind = "main"   // main（朱紅）| soft（宣紙）| teal
   func makeBody(configuration c: Configuration) -> some View {
-    c.label.font(.system(size: 17, weight: .bold)).padding(.horizontal, 18).padding(.vertical, 13).frame(maxWidth: .infinity)
+    c.label.font(.system(size: 17, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 12).padding(.vertical, 13).frame(maxWidth: .infinity)
       .foregroundStyle(kind == "soft" ? Theme.ink : .white)
       .background(RoundedRectangle(cornerRadius: 14).fill(kind == "main" ? Theme.red : kind == "teal" ? Theme.teal : Theme.card))
       .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.ink.opacity(kind == "soft" ? 0.25 : 0), lineWidth: 1.5))
