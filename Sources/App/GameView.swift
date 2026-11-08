@@ -19,7 +19,7 @@ struct GameView: View {
         switch duo {
         case .table(let f):
           VStack(spacing: 0) {
-            VStack(spacing: 6) { TopBar(); StageView(compact: false) }.padding(.horizontal, 12).frame(height: max(220, f.minY - g0.minY))
+            VStack(spacing: 6) { TopBar(); StageView(compact: true) }.padding(.horizontal, 12).frame(height: max(220, f.minY - g0.minY)).clipped()
             Spacer().frame(height: f.height)
             VStack(spacing: 8) { DeskPane(tab: $deskTab); inputArea }.padding(.horizontal, 14).frame(maxHeight: .infinity)
           }
@@ -159,7 +159,7 @@ struct StageView: View {
           VStack(alignment: .leading, spacing: 2) {
             Text(s.title).font(Theme.serif(18, .heavy))
             Text(String(format: L("%@・旁邊有%@"), s.place, s.bystander)).font(.caption).foregroundStyle(Theme.ink2)
-            Text(fill(s.situation, g.content.vars(g.who))).font(.footnote).foregroundStyle(Theme.ink).lineLimit(openSit ? nil : 2).onTapGesture { openSit.toggle() }
+            Text(fill(s.situation, g.content.vars(g.who))).font(.footnote).foregroundStyle(Theme.ink).lineLimit(openSit ? nil : (compact ? 1 : 2)).onTapGesture { openSit.toggle() }
           }
           Spacer(minLength: 0)
         }.padding(10).background(RoundedRectangle(cornerRadius: 14).fill(Theme.card.opacity(0.9)))
