@@ -31,7 +31,9 @@ enum Args {
   let voice = Voice()
   let net = Net()
   var screen = "title"          // title | pick | game
-  var showSettings = false, showHelp = false, showReports = false
+  var showSettings = false
+  var showHelp = false
+  var showReports = false
   var liveState = "checking"    // checking | live | offline | locked
   var toast: String? = nil
   var settings = Settings.load()

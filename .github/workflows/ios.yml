@@ -100,7 +100,7 @@ jobs:
       - name: Publish screenshots to the ci branch
         if: always()
         run: |
-          cp build.log shots/ 2>/dev/null || true
+          mkdir -p shots && cp build.log shots/ 2>/dev/null || true
           cd shots
           git init -q -b ci
           git config user.name "Empty Office CI"
