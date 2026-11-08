@@ -151,8 +151,8 @@ struct SettingsView: View {
         }
         Section(L("連線")) {
           Text(serverLine).font(.footnote)
-          Link(L("隱私權政策"), destination: URL(string: "https://emptyoffice.app/privacy/traveler.html")!)
-          Link(L("支援與聯絡"), destination: URL(string: "https://emptyoffice.app/support/traveler.html")!)
+          Link(L("隱私權政策"), destination: URL(string: "https://emptyoffice.app/legal/traveler/privacy.html")!)
+          Link(L("支援與聯絡"), destination: URL(string: "https://emptyoffice.app/legal/traveler/support.html")!)
           Text("v" + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") + " (" + (Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") + ")").font(.caption2).foregroundStyle(Theme.ink2)
         }
       }
