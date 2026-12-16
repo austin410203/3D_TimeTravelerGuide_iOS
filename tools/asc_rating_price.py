@@ -21,3 +21,12 @@ r = api('POST', '/v1/appPriceSchedules', {'data': {'type': 'appPriceSchedules', 
     'included': [{'type': 'appPrices', 'id': '${p0}', 'attributes': {'startDate': None},
                   'relationships': {'appPricePoint': {'data': {'type': 'appPricePoints', 'id': FREE}}}}]})
 print('price free', 'ok' if r else 'FAIL')
+
+# Availability: every territory except China mainland (AIGC filing / security assessment not done)
+ts = [t['id'] for t in api('GET', '/v1/territories?limit=200')['data']]
+inc = [{'type': 'territoryAvailabilities', 'id': f'${{t{i}}}', 'attributes': {'available': t != 'CHN'},
+        'relationships': {'territory': {'data': {'type': 'territories', 'id': t}}}} for i, t in enumerate(ts)]
+r = api('POST', '/v2/appAvailabilities', {'data': {'type': 'appAvailabilities', 'attributes': {'availableInNewTerritories': False},
+    'relationships': {'app': {'data': {'type': 'apps', 'id': APP}},
+                      'territoryAvailabilities': {'data': [{'type': 'territoryAvailabilities', 'id': x['id']} for x in inc]}}}, 'included': inc})
+print('availability', len(ts), 'territories (no CHN)', 'ok' if r else 'FAIL')

@@ -7,7 +7,9 @@ tok = jwt.encode({'iss': '69a6de98-2fa2-47e3-e053-5b8c7c11a4d1', 'iat': int(time
 def api(method, path, body=None):
     r = urllib.request.Request('https://api.appstoreconnect.apple.com' + path, method=method,
         data=json.dumps(body).encode() if body else None, headers={'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json'})
-    try: return json.load(urllib.request.urlopen(r))
+    try:
+        raw = urllib.request.urlopen(r).read()
+        return json.loads(raw) if raw else {}
     except urllib.error.HTTPError as e: print(method, path, e.code, e.read().decode()[:400]); return None
 PRIV = 'https://emptyoffice.app/legal/traveler/privacy.html'
 SUP = 'https://emptyoffice.app/legal/traveler/support.html'
