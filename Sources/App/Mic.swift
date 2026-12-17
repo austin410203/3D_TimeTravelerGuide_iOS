@@ -13,6 +13,7 @@ import Speech
   private let engine = AVAudioEngine()
   var onFinish: (String) -> Void = { _ in }
   private var held = false        // 手指還按著（放開時還沒開始錄，就不要開始）
+  private var cfgObs: NSObjectProtocol?
   private var gen = 0             // 第幾次錄音：上一次晚到的「結束」不能關掉這一次
 
   static func locale(_ l: Lang) -> Locale { Locale(identifier: ["zh": "zh-TW", "en": "en-US", "ja": "ja-JP", "ko": "ko-KR", "es": "es-ES"][l.rawValue]!) }
@@ -32,15 +33,22 @@ import Speech
     request = req
     // 音訊模式整個 App 只設一次（播放＋錄音），這裡不再切換：切換會讓播放引擎被系統停掉
     AudioSessionSetup.activate()
-    let input = engine.inputNode, fmt = input.outputFormat(forBus: 0)
-    // 沒有可用的麥克風格式（來電中、被別的 App 佔用）時 installTap 會直接閃退 → 先檢查
-    guard fmt.sampleRate > 0, fmt.channelCount > 0 else { status = "unavailable"; held = false; request = nil; return }
+    let input = engine.inputNode, fmt = input.outputFormat(forBus: 0), hw = input.inputFormat(forBus: 0)
+    // 沒有可用的麥克風格式（來電中、被別的 App 佔用），或硬體取樣率跟 tap 格式不同（換耳機、播放中改了取樣率）時
+    // installTap / start 會直接閃退 → 先檢查，不合就這次不錄
+    guard fmt.sampleRate > 0, fmt.channelCount > 0, hw.sampleRate > 0, hw.sampleRate == fmt.sampleRate else { status = "unavailable"; held = false; request = nil; return }
     input.removeTap(onBus: 0)
     input.installTap(onBus: 0, bufferSize: 1024, format: fmt) { buf, _ in req.append(buf) }
     engine.prepare()
     do { try engine.start() } catch { input.removeTap(onBus: 0); status = "unavailable"; held = false; request = nil; return }
     gen += 1
     let my = gen
+    // 錄音中換了音訊路線（拔耳機、來電）：引擎會被停掉，馬上收尾，不要再碰舊的 tap
+    if cfgObs == nil {
+      cfgObs = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
+        Task { @MainActor in self?.finish() }
+      }
+    }
     listening = true
     task = rec.recognitionTask(with: req) { [weak self] result, err in
       let t = result?.bestTranscription.formattedString, final = result?.isFinal ?? false

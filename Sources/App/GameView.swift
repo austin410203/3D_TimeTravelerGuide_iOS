@@ -32,8 +32,9 @@ struct GameView: View {
         default:
           VStack(spacing: 8) {
             TopBar()
-            StageView(compact: geo.size.height < 700).frame(maxHeight: .infinity)
-            LogStrip()
+            // 打字時（鍵盤升起）：舞台精簡、收起對話紀錄，對白可捲動，不會疊到別的字（老闆 2026-12-17）
+            StageView(compact: focused || geo.size.height < 700, typing: focused).frame(maxHeight: .infinity)
+            if !focused { LogStrip() }
             inputArea
           }.padding(.horizontal, 12).padding(.bottom, 4)
           if case .flat(let r) = duo { CreaseMark(r: r).ignoresSafeArea() }
@@ -61,8 +62,8 @@ struct GameView: View {
       } else {
         // 老闆 2026-12-17：輸入框放大（3～6 行、17pt），麥克風縮小移到右邊，送出在麥克風下面
         HStack(alignment: .top, spacing: 8) {
-          TextField(placeholder, text: $input, axis: .vertical).font(.system(size: 17)).lineLimit(3...6).focused($focused)
-            .padding(.horizontal, 12).padding(.vertical, 10).frame(minHeight: 104, alignment: .topLeading)
+          TextField(placeholder, text: $input, axis: .vertical).font(.system(size: 17)).lineLimit(focused ? 2...4 : 3...6).focused($focused)
+            .padding(.horizontal, 12).padding(.vertical, 10).frame(minHeight: focused ? 64 : 104, alignment: .topLeading)
             .background(RoundedRectangle(cornerRadius: 14).fill(Theme.card)).overlay(RoundedRectangle(cornerRadius: 14).stroke(focused ? Theme.teal : Theme.line, lineWidth: focused ? 1.5 : 1))
             .disabled(!canTalk).submitLabel(.send).onSubmit(send).accessibilityIdentifier("input")
           VStack(spacing: 6) {
@@ -72,7 +73,7 @@ struct GameView: View {
               .disabled(!canTalk || input.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityIdentifier("send")
           }.frame(width: 58)
         }
-        Text(micHint.isEmpty ? L("按住麥克風說話，放開後可以先改字再送出。") : micHint).font(.caption).foregroundStyle(Theme.ink2).lineLimit(2).multilineTextAlignment(.center)
+        if !focused || !micHint.isEmpty { Text(micHint.isEmpty ? L("按住麥克風說話，放開後可以先改字再送出。") : micHint).font(.caption).foregroundStyle(Theme.ink2).lineLimit(2).multilineTextAlignment(.center) }
       }
     }
   }
@@ -153,12 +154,13 @@ struct Meters: View {
 struct StageView: View {
   @Environment(AppModel.self) var m
   var compact: Bool
+  var typing = false
   @State private var openSit = false
   @State private var fxShown = false
   var body: some View {
     let g = m.game, s = g.stext, sc = g.scenario, inScene = g.run?.phase == "scene" || g.run?.phase == "sceneEnd"
     VStack(spacing: 8) {
-      if inScene {
+      if inScene && !typing {
         HStack(alignment: .top, spacing: 10) {
           Image(systemName: sceneSymbol(sc.icon)).font(.title2).foregroundStyle(Theme.teal).frame(width: 40, height: 40).background(Circle().fill(Theme.mint.opacity(0.15)))
           VStack(alignment: .leading, spacing: 2) {
@@ -175,12 +177,13 @@ struct StageView: View {
         RoundedRectangle(cornerRadius: 22).fill(LinearGradient(colors: [Theme.mint.opacity(0.10), Theme.gold.opacity(0.14)], startPoint: .topLeading, endPoint: .bottomTrailing))
         Button { g.quip() } label: { Art.portrait(g.who, g.mood).resizable().scaledToFit() }
           .buttonStyle(.plain).frame(maxWidth: pw).padding(.trailing, 4).accessibilityIdentifier("portrait")
+        ScrollView(showsIndicators: false) {
         VStack(alignment: .leading, spacing: 8) {
           Bubble(text: g.thinking ? String(format: L("%@在想……"), g.T.name) : g.sayText, faded: g.thinking)
           if let n = g.stageNote { NoteCard(msg: n) }
           if let b = g.byLine { Text("\(b.name)\(g.content.sep)\(b.text)").font(.footnote).foregroundStyle(Theme.ink2).padding(8).background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.6))) }
-          Spacer(minLength: 0)
-        }.padding(12).padding(.trailing, pw * 0.7).frame(maxWidth: .infinity, alignment: .leading)
+        }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
+        }.padding(.trailing, pw * 0.7).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         if let fx = g.fxFlash, fxShown {
           VStack(alignment: .trailing, spacing: 2) {
             if !fx.why.isEmpty { Text(fx.why).font(.caption2.bold()) }
@@ -188,7 +191,7 @@ struct StageView: View {
           }.padding(8).background(RoundedRectangle(cornerRadius: 10).fill(Theme.card.opacity(0.95))).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).padding(8).transition(.opacity)
         }
       }
-      }
+      }.clipped()
       if g.run?.phase == "scene" {
         HStack {
           Text(L("正在解釋")).font(.caption).foregroundStyle(Theme.ink2)
