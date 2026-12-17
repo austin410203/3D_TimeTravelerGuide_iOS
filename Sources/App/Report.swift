@@ -149,6 +149,16 @@ struct SettingsView: View {
           Button(L("匯入存檔到目前的欄位")) { importing = true }
           if !msg.isEmpty { Text(msg).font(.caption).foregroundStyle(Theme.teal) }
         }
+        Section(L("穿越者會員")) {
+          if Member.shared.active {
+            Label(L("你已經是會員，謝謝支持。"), systemImage: "crown.fill").foregroundStyle(Theme.teal)
+            Button(L("管理訂閱")) { Task { await Member.shared.manage() } }
+          } else {
+            Button(L("成為會員：七位全開、沒有廣告")) { dismiss(); m.showMember = true }
+          }
+          Button(L("恢復購買")) { Task { let ok = await Member.shared.restore(); msg = ok ? L("已恢復會員") : L("沒有找到會員訂閱") } }
+          if Ads.shared.hasPrivacyOptions { Button(L("廣告隱私選項")) { Ads.shared.showPrivacyOptions() } }
+        }
         Section(L("連線")) {
           Text(serverLine).font(.footnote)
           Link(L("隱私權政策"), destination: URL(string: "https://emptyoffice.app/legal/traveler/privacy.html")!)

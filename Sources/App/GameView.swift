@@ -59,15 +59,19 @@ struct GameView: View {
         Button { Task { await g.next() } } label: { Label(more ? L("下一個情境") : L("天黑了"), systemImage: more ? "arrow.right" : "moon.stars.fill") }
           .buttonStyle(InkButton()).accessibilityIdentifier("next")
       } else {
-        HStack(alignment: .bottom, spacing: 8) {
-          TextField(placeholder, text: $input, axis: .vertical).lineLimit(1...4).focused($focused)
-            .padding(.horizontal, 12).padding(.vertical, 10).background(RoundedRectangle(cornerRadius: 14).fill(Theme.card)).overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line))
-            .disabled(!canTalk).submitLabel(.send).onSubmit(send)
-          Button(action: send) { Image(systemName: "paperplane.fill").font(.system(size: 18, weight: .bold)).foregroundStyle(.white).frame(width: 46, height: 46)
-            .background(Circle().fill(input.trimmingCharacters(in: .whitespaces).isEmpty ? Theme.ink2.opacity(0.35) : Theme.red)) }
-            .disabled(!canTalk || input.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityIdentifier("send")
+        // 老闆 2026-12-17：輸入框放大（3～6 行、17pt），麥克風縮小移到右邊，送出在麥克風下面
+        HStack(alignment: .top, spacing: 8) {
+          TextField(placeholder, text: $input, axis: .vertical).font(.system(size: 17)).lineLimit(3...6).focused($focused)
+            .padding(.horizontal, 12).padding(.vertical, 10).frame(minHeight: 104, alignment: .topLeading)
+            .background(RoundedRectangle(cornerRadius: 14).fill(Theme.card)).overlay(RoundedRectangle(cornerRadius: 14).stroke(focused ? Theme.teal : Theme.line, lineWidth: focused ? 1.5 : 1))
+            .disabled(!canTalk).submitLabel(.send).onSubmit(send).accessibilityIdentifier("input")
+          VStack(spacing: 6) {
+            micButton(enabled: canTalk || mic.listening)
+            Button(action: send) { Image(systemName: "paperplane.fill").font(.system(size: 17, weight: .bold)).foregroundStyle(.white).frame(width: 46, height: 46)
+              .background(Circle().fill(input.trimmingCharacters(in: .whitespaces).isEmpty ? Theme.ink2.opacity(0.35) : Theme.red)) }
+              .disabled(!canTalk || input.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityIdentifier("send")
+          }.frame(width: 58)
         }
-        micButton(enabled: canTalk || mic.listening)
         Text(micHint.isEmpty ? L("按住麥克風說話，放開後可以先改字再送出。") : micHint).font(.caption).foregroundStyle(Theme.ink2).lineLimit(2).multilineTextAlignment(.center)
       }
     }
@@ -75,11 +79,12 @@ struct GameView: View {
   func micButton(enabled: Bool) -> some View {
     let on = mic.listening
     return ZStack {
-      Circle().fill(on ? Theme.red : Theme.teal).frame(width: 78, height: 78).shadow(color: (on ? Theme.red : Theme.teal).opacity(0.35), radius: on ? 14 : 6)
-      if on { Circle().stroke(Theme.red.opacity(0.4), lineWidth: 6).frame(width: 94, height: 94) }
-      Image(systemName: on ? "waveform" : "mic.fill").font(.system(size: 30, weight: .bold)).foregroundStyle(.white)
+      Circle().fill(on ? Theme.red : Theme.teal).frame(width: 52, height: 52).shadow(color: (on ? Theme.red : Theme.teal).opacity(0.35), radius: on ? 10 : 4)
+      if on { Circle().stroke(Theme.red.opacity(0.4), lineWidth: 4).frame(width: 60, height: 60) }
+      Image(systemName: on ? "waveform" : "mic.fill").font(.system(size: 22, weight: .bold)).foregroundStyle(.white)
     }
-    .opacity(enabled ? 1 : 0.4).scaleEffect(on ? 1.06 : 1).animation(.spring(duration: 0.2), value: on)
+    .frame(width: 58, height: 58).contentShape(Rectangle())
+    .opacity(enabled ? 1 : 0.4).scaleEffect(on ? 1.08 : 1).animation(.spring(duration: 0.2), value: on)
     .gesture(DragGesture(minimumDistance: 0)
       .onChanged { _ in if enabled && !mic.listening { m.voice.stop(); micHint = L("正在聽……說完放開"); Task { await mic.begin(lang: m.lang); if mic.status == "denied" { micHint = L("請到「設定」允許麥克風和語音辨識，或直接打字。") } else if mic.status == "unavailable" { micHint = L("這台裝置現在不能用語音辨識，請打字。") } } } }
       .onEnded { _ in mic.end() })

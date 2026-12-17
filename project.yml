@@ -12,6 +12,14 @@ settings:
     DEVELOPMENT_TEAM: M3FNV67WZ3
     SWIFT_VERSION: "5.0"
     TARGETED_DEVICE_FAMILY: "1"
+    # AdMob：TestFlight／除錯版一律 Google 測試廣告（Ads.swift）。正式版用下面的單元；空的就不放該種廣告。
+    TTG_ADMOB_APP_ID: ca-app-pub-4390142574700801~7049406187
+    TTG_ADMOB_BANNER: ca-app-pub-4390142574700801/1797079504
+    TTG_ADMOB_INTERSTITIAL: ca-app-pub-4390142574700801/8823678972
+    TTG_ADMOB_REWARDED: ca-app-pub-4390142574700801/8170916160
+packages:
+  GoogleMobileAds: { url: https://github.com/googleads/swift-package-manager-google-mobile-ads.git, exactVersion: 11.13.0 }
+  GoogleUMP: { url: https://github.com/googleads/swift-package-manager-google-user-messaging-platform.git, exactVersion: 2.7.0 }
 targets:
   TimeTravelerGuide:
     type: application
@@ -32,6 +40,11 @@ targets:
       - path: Resources/Art                # 角色表情圖
         type: folder
         buildPhase: resources
+    dependencies:
+      - package: GoogleMobileAds
+        product: GoogleMobileAds
+      - package: GoogleUMP
+        product: GoogleUserMessagingPlatform
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.austin410203.timetravelerguide
@@ -57,5 +70,10 @@ targets:
         UILaunchScreen:
           UIColorName: LaunchBackground
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        GADApplicationIdentifier: $(TTG_ADMOB_APP_ID)
+        TTGAdBannerID: $(TTG_ADMOB_BANNER)
+        TTGAdInterstitialID: $(TTG_ADMOB_INTERSTITIAL)
+        TTGAdRewardedID: $(TTG_ADMOB_REWARDED)
+        SKAdNetworkItems: [{ SKAdNetworkIdentifier: cstr6suwn9.skadnetwork }]
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false

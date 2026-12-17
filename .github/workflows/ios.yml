@@ -82,13 +82,14 @@ jobs:
             xcrun simctl status_bar "$U" override --time 9:41 --batteryState charged --batteryLevel 100 || true
             xcrun simctl install "$U" $APP
             if [ $kind = pro ]; then
-              for s in title pick morning scene book bedtime night ending reports settings; do shoot "$U" "zh_$s" -screen $s --lang zh; done
+              for s in title pick morning scene book bedtime night ending reports settings member; do shoot "$U" "zh_$s" -screen $s --lang zh; done
               for l in en ja ko es; do for s in title scene ending; do shoot "$U" "${l}_$s" -screen $s --lang $l -who napoleon; done; done
               shoot "$U" duo_table_scene -screen scene --lang zh -duo table
               shoot "$U" duo_table_title -screen title --lang zh -fold
               shoot "$U" duo_book_scene -screen scene --lang zh -duo book
               shoot "$U" duo_flat_scene -screen scene --lang zh -duo flat
               shoot "$U" zh_scene_curie -screen scene --lang zh -who curie
+              for l in en ja ko es; do shoot "$U" "${l}_member" -screen member --lang $l; done
             else
               mkdir -p shots/store
               for l in zh en ja ko es; do for s in title scene night ending; do shoot "$U" "store/${l}_$s" -screen $s --lang $l; done; done

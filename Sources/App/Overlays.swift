@@ -92,7 +92,7 @@ struct NightCard: View {
         Text(n.story).font(Theme.serif(16, .regular)).fixedSize(horizontal: false, vertical: true)
         HStack { ForEach(n.fx, id: \.k) { c in Text("\(g.content.pack.stats[c.k] ?? c.k) \(c.d > 0 ? "+" : "")\(c.d)").font(.caption.bold()).padding(.horizontal, 8).padding(.vertical, 4)
           .background(Capsule().fill(((c.k == "favor" ? c.d : -c.d) > 0 ? Theme.teal : Theme.red).opacity(0.15))) } }
-        Button(r.day < g.content.game.days ? String(format: L("迎接第 %d 天"), r.day + 1) : L("看三天後的頭條")) { Task { await g.dawn() } }.buttonStyle(InkButton()).accessibilityIdentifier("dawn")
+        Button(r.day < g.content.game.days ? String(format: L("迎接第 %d 天"), r.day + 1) : L("看三天後的頭條")) { Ads.shared.interstitialIfDue(stop: { m.voice.stop() }); Task { await g.dawn() } }.buttonStyle(InkButton()).accessibilityIdentifier("dawn")
       } else {
         HStack { ProgressView(); Text(String(format: L("%@翻開筆記本，躡手躡腳地出門了……"), g.T.name)).foregroundStyle(Theme.ink2) }.padding(.vertical, 30)
       }

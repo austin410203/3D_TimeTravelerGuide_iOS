@@ -23,6 +23,7 @@ enum Args {
   static var screen: String? { value("-screen") }
   static var offline: Bool { a.contains("-offline") || screen != nil }
   static var duo: String? { value("-duo") ?? (a.contains("-fold") ? "table" : nil) }
+  static var member: Bool { a.contains("-member") }    // 截圖／測試：當作已經是會員
 }
 
 @MainActor @Observable final class AppModel {
@@ -34,6 +35,7 @@ enum Args {
   var showSettings = false
   var showHelp = false
   var showReports = false
+  var showMember = false
   var liveState = "checking"    // checking | live | offline | locked
   var toast: String? = nil
   var settings = Settings.load()
@@ -67,6 +69,7 @@ enum Args {
   func flash(_ t: String) { toast = t; Task { try? await Task.sleep(nanoseconds: 2_200_000_000); if toast == t { toast = nil } } }
 
   func boot() async {
+    _ = Member.shared
     if Args.offline { liveState = "offline" } else {
       let h = await net.health()
       liveState = h.state
@@ -131,6 +134,7 @@ enum ShotDriver {
     case "title": m.screen = "title"
     case "pick": m.screen = "pick"
     case "settings": m.screen = "title"; m.showSettings = true
+    case "member": m.screen = "title"; m.showMember = true
     default:
       g.pickSeeded(who, seed: 11); m.screen = "game"
       switch s {

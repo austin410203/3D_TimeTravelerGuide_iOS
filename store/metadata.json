@@ -1,0 +1,11 @@
+{"subscription": {
+ "group": "Time Traveler Membership",
+ "groupLocales": {"zh-Hant": "穿越者會員", "en-US": "Time Traveler Membership", "ja": "タイムトラベラー会員", "ko": "시간여행자 멤버십", "es-ES": "Membresía Viajero del Tiempo"},
+ "reviewScreenshot": "store/member_review.png",
+ "reviewNote": "Membership unlocks all seven time travelers (Cao Cao, Zhuge Liang, Zhang Fei and Leonardo da Vinci are members-only; Li Bai, Napoleon and Marie Curie are free) and removes all ads. Open the title screen > 'Membership' button, or tap a traveler with the lock badge on the pick screen. Restore Purchases is in the membership sheet and in Settings.",
+ "plans": [
+  {"productId": "com.austin410203.timetravelerguide.member.yearly", "referenceName": "Membership Yearly", "period": "ONE_YEAR", "priceTWD": 490, "level": 1,
+   "locales": {"zh-Hant": {"name": "穿越者會員（年）", "description": "七位穿越者全部開放、完全沒有廣告"}, "en-US": {"name": "Membership (Yearly)", "description": "All seven time travelers, no ads"}, "ja": {"name": "会員（年額）", "description": "7人のトラベラー全員、広告なし"}, "ko": {"name": "멤버십(연간)", "description": "시간여행자 일곱 명 모두, 광고 없음"}, "es-ES": {"name": "Membresía (anual)", "description": "Los siete viajeros, sin anuncios"}}},
+  {"productId": "com.austin410203.timetravelerguide.member.monthly", "referenceName": "Membership Monthly", "period": "ONE_MONTH", "priceTWD": 60, "level": 1,
+   "locales": {"zh-Hant": {"name": "穿越者會員（月）", "description": "七位穿越者全部開放、完全沒有廣告"}, "en-US": {"name": "Membership (Monthly)", "description": "All seven time travelers, no ads"}, "ja": {"name": "会員（月額）", "description": "7人のトラベラー全員、広告なし"}, "ko": {"name": "멤버십(월간)", "description": "시간여행자 일곱 명 모두, 광고 없음"}, "es-ES": {"name": "Membresía (mensual)", "description": "Los siete viajeros, sin anuncios"}}}
+ ]}}
