@@ -9,9 +9,9 @@ F = {'alcoholTobaccoOrDrugUseOrReferences': 'INFREQUENT_OR_MILD',   # Li Bai and
      'contests': 'NONE', 'gamblingSimulated': 'NONE', 'horrorOrFearThemes': 'NONE', 'matureOrSuggestiveThemes': 'NONE',
      'medicalOrTreatmentInformation': 'NONE', 'sexualContentGraphicAndNudity': 'NONE', 'sexualContentOrNudity': 'NONE',
      'violenceRealistic': 'NONE', 'violenceRealisticProlongedGraphicOrSadistic': 'NONE', 'gunsOrOtherWeapons': 'NONE'}
-B = ['advertising', 'gambling', 'lootBox', 'messagingAndChat', 'parentalControls', 'ageAssurance', 'healthOrWellnessTopics',
+B = ['gambling', 'lootBox', 'messagingAndChat', 'parentalControls', 'ageAssurance', 'healthOrWellnessTopics',
      'unrestrictedWebAccess', 'userGeneratedContent', 'socialMedia', 'sharedLocation', 'datingAndRelationships']
-attrs = dict(F, **{k: False for k in B})
+attrs = dict(F, **{k: False for k in B}, advertising=True)   # 2026-12-17 起免費版有 AdMob 廣告
 r = api('PATCH', f'/v1/ageRatingDeclarations/{ID}', {'data': {'type': 'ageRatingDeclarations', 'id': ID, 'attributes': attrs}})
 print('age rating', 'ok' if r else 'FAIL')
 FREE = 'eyJzIjoiNjgzMjE0NzQwNCIsInQiOiJUV04iLCJwIjoiMTAwMDAifQ'

@@ -78,6 +78,7 @@ jobs:
           }
           for kind in pro max; do
             U=$(pick $kind); echo "$kind → $U"
+            shoot "$U" "warmup_$kind" -screen title --lang zh   # 第一次開 App 比較慢（廣告 SDK），先暖機一次，避免第一張拍到主畫面
             xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b
             xcrun simctl status_bar "$U" override --time 9:41 --batteryState charged --batteryLevel 100 || true
             xcrun simctl install "$U" $APP
